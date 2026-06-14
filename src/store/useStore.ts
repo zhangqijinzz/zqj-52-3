@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { Answer, TimelineEvent, Photo, QuestionCategory } from '@/types';
+import type { Answer, TimelineEvent, Photo, Question, QuestionCategory } from '@/types';
 import { storage, generateId } from '@/utils/storage';
 import { questions } from '@/data/questions';
 
 interface AppState {
   answers: Answer[];
+  customQuestions: Question[];
   timelineEvents: TimelineEvent[];
   photos: Photo[];
   currentCategory: QuestionCategory | 'all';
@@ -16,6 +17,10 @@ interface AppState {
   deleteAnswer: (id: string) => void;
   toggleFavorite: (id: string) => void;
 
+  addCustomQuestion: (question: Omit<Question, 'id' | 'isCustom'>) => void;
+  updateCustomQuestion: (id: string, updates: Partial<Question>) => void;
+  deleteCustomQuestion: (id: string) => void;
+
   addTimelineEvent: (event: Omit<TimelineEvent, 'id'>) => void;
   updateTimelineEvent: (id: string, updates: Partial<TimelineEvent>) => void;
   deleteTimelineEvent: (id: string) => void;
@@ -24,11 +29,12 @@ interface AppState {
   updatePhoto: (id: string, updates: Partial<Photo>) => void;
   deletePhoto: (id: string) => void;
 
-  getQuestions: () => typeof questions;
+  getQuestions: () => Question[];
 }
 
 export const useStore = create<AppState>((set) => ({
   answers: storage.get<Answer[]>('answers', []),
+  customQuestions: storage.get<Question[]>('customQuestions', []),
   timelineEvents: storage.get<TimelineEvent[]>('timelineEvents', []),
   photos: storage.get<Photo[]>('photos', []),
   currentCategory: 'all',
@@ -73,6 +79,37 @@ export const useStore = create<AppState>((set) => ({
       );
       storage.set('answers', answers);
       return { answers };
+    });
+  },
+
+  addCustomQuestion: (question) => {
+    const newQuestion: Question = {
+      ...question,
+      id: generateId(),
+      isCustom: true,
+    };
+    set((state) => {
+      const customQuestions = [...state.customQuestions, newQuestion];
+      storage.set('customQuestions', customQuestions);
+      return { customQuestions };
+    });
+  },
+
+  updateCustomQuestion: (id, updates) => {
+    set((state) => {
+      const customQuestions = state.customQuestions.map((q) =>
+        q.id === id ? { ...q, ...updates } : q
+      );
+      storage.set('customQuestions', customQuestions);
+      return { customQuestions };
+    });
+  },
+
+  deleteCustomQuestion: (id) => {
+    set((state) => {
+      const customQuestions = state.customQuestions.filter((q) => q.id !== id);
+      storage.set('customQuestions', customQuestions);
+      return { customQuestions };
     });
   },
 
@@ -139,5 +176,8 @@ export const useStore = create<AppState>((set) => ({
     });
   },
 
-  getQuestions: () => questions,
+  getQuestions: () => {
+    const customQuestions = storage.get<Question[]>('customQuestions', []);
+    return [...questions, ...customQuestions];
+  },
 }));

@@ -5,6 +5,7 @@ export interface Question {
   category: QuestionCategory;
   content: string;
   hint?: string;
+  isCustom?: boolean;
 }
 
 export interface Answer {

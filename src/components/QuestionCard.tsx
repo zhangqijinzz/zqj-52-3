@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, RotateCcw, Edit3, ChevronDown } from 'lucide-react';
+import { Heart, RotateCcw, Edit3, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import type { Question, Answer } from '@/types';
 import { categoryLabels, categoryColors } from '@/types';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,8 @@ interface QuestionCardProps {
   onSaveAnswer: (content: string, favorite: boolean, year?: string) => void;
   onToggleFavorite?: () => void;
   onDeleteAnswer?: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }
 
 export default function QuestionCard({
@@ -17,6 +19,8 @@ export default function QuestionCard({
   existingAnswer,
   onSaveAnswer,
   onToggleFavorite,
+  onEdit,
+  onDelete,
 }: QuestionCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [answerContent, setAnswerContent] = useState(existingAnswer?.content || '');
@@ -46,25 +50,56 @@ export default function QuestionCard({
         <div className="absolute inset-0 backface-hidden">
           <div className="h-full bg-white rounded-2xl p-6 shadow-card hover:shadow-card-hover transition-shadow border border-brown-100/50 flex flex-col">
             <div className="flex items-start justify-between mb-4">
-              <span className={cn('px-3 py-1 rounded-full text-xs font-medium', categoryColor)}>
-                {categoryLabels[question.category]}
-              </span>
-              {existingAnswer && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFavorite?.();
-                  }}
-                  className="p-1.5 rounded-lg hover:bg-brown-50 transition-colors"
-                >
-                  <Heart
-                    className={cn(
-                      'w-5 h-5',
-                      existingAnswer.favorite ? 'fill-rust-500 text-rust-500' : 'text-brown-300'
-                    )}
-                  />
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                <span className={cn('px-3 py-1 rounded-full text-xs font-medium', categoryColor)}>
+                  {categoryLabels[question.category]}
+                </span>
+                {question.isCustom && (
+                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-teal-100 text-teal-700">
+                    自定义
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1">
+                {question.isCustom && onEdit && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit();
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-brown-50 transition-colors text-brown-400 hover:text-brown-600"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                )}
+                {question.isCustom && onDelete && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete();
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors text-brown-400 hover:text-red-500"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+                {existingAnswer && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite?.();
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-brown-50 transition-colors"
+                  >
+                    <Heart
+                      className={cn(
+                        'w-5 h-5',
+                        existingAnswer.favorite ? 'fill-rust-500 text-rust-500' : 'text-brown-300'
+                      )}
+                    />
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 flex items-center">

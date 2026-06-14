@@ -1,4 +1,5 @@
 import type { Question, QuestionCategory } from '@/types';
+import { storage } from '@/utils/storage';
 
 export const questions: Question[] = [
   // 童年时光
@@ -254,12 +255,19 @@ export const questions: Question[] = [
   },
 ];
 
+const getAllQuestions = (): Question[] => {
+  const customQuestions = storage.get<Question[]>('customQuestions', []);
+  return [...questions, ...customQuestions];
+};
+
 export const getQuestionsByCategory = (category: QuestionCategory | 'all'): Question[] => {
-  if (category === 'all') return questions;
-  return questions.filter((q) => q.category === category);
+  const all = getAllQuestions();
+  if (category === 'all') return all;
+  return all.filter((q) => q.category === category);
 };
 
 export const getRandomQuestion = (category?: QuestionCategory): Question => {
-  const pool = category ? questions.filter((q) => q.category === category) : questions;
+  const all = getAllQuestions();
+  const pool = category ? all.filter((q) => q.category === category) : all;
   return pool[Math.floor(Math.random() * pool.length)];
 };

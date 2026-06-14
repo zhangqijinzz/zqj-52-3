@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
-import { Shuffle, Filter, Heart, BookOpen } from 'lucide-react';
+import { Shuffle, Filter, Heart, BookOpen, Plus, X } from 'lucide-react';
 import Layout from '@/components/Layout';
 import QuestionCard from '@/components/QuestionCard';
 import { useStore } from '@/store/useStore';
 import { getQuestionsByCategory, getRandomQuestion } from '@/data/questions';
-import { categoryLabels, type QuestionCategory } from '@/types';
+import { categoryLabels, categoryColors, type QuestionCategory } from '@/types';
 import { cn } from '@/lib/utils';
 
 const categories: (QuestionCategory | 'all')[] = [
@@ -15,6 +15,7 @@ const categories: (QuestionCategory | 'all')[] = [
   'migration',
   'festival',
   'life',
+  'other',
 ];
 
 const categoryNames: Record<string, string> = {
@@ -22,17 +23,44 @@ const categoryNames: Record<string, string> = {
   ...categoryLabels,
 };
 
+interface CustomQuestionForm {
+  category: QuestionCategory;
+  content: string;
+  hint: string;
+}
+
+const emptyForm: CustomQuestionForm = {
+  category: 'other',
+  content: '',
+  hint: '',
+};
+
 export default function Questions() {
-  const { currentCategory, setCategory, answers, addAnswer, toggleFavorite } = useStore();
+  const {
+    currentCategory,
+    setCategory,
+    answers,
+    addAnswer,
+    toggleFavorite,
+    customQuestions,
+    addCustomQuestion,
+    updateCustomQuestion,
+    deleteCustomQuestion,
+  } = useStore();
+
   const [showFavorites, setShowFavorites] = useState(false);
   const [randomQuestion, setRandomQuestion] = useState<null | {
     id: string;
     visible: boolean;
   }>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<CustomQuestionForm>(emptyForm);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const questions = useMemo(() => {
     return getQuestionsByCategory(currentCategory as QuestionCategory | 'all');
-  }, [currentCategory]);
+  }, [currentCategory, customQuestions]);
 
   const answerMap = useMemo(() => {
     const map = new Map<string, typeof answers[0]>();
@@ -63,6 +91,49 @@ export default function Questions() {
     } else {
       addAnswer({ questionId, questionContent, content, favorite, year });
     }
+  };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setShowModal(true);
+  };
+
+  const openEditModal = (id: string) => {
+    const q = customQuestions.find((q) => q.id === id);
+    if (!q) return;
+    setEditingId(id);
+    setForm({
+      category: q.category,
+      content: q.content,
+      hint: q.hint || '',
+    });
+    setShowModal(true);
+  };
+
+  const handleSubmit = () => {
+    if (!form.content.trim()) return;
+    if (editingId) {
+      updateCustomQuestion(editingId, {
+        category: form.category,
+        content: form.content.trim(),
+        hint: form.hint.trim() || undefined,
+      });
+    } else {
+      addCustomQuestion({
+        category: form.category,
+        content: form.content.trim(),
+        hint: form.hint.trim() || undefined,
+      });
+    }
+    setShowModal(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const handleDelete = (id: string) => {
+    deleteCustomQuestion(id);
+    setDeleteConfirmId(null);
   };
 
   return (
@@ -113,6 +184,13 @@ export default function Questions() {
           >
             <Heart className={cn('w-4 h-4', showFavorites && 'fill-rust-500')} />
             我的收藏
+          </button>
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl font-medium shadow-md hover:shadow-lg hover:from-teal-600 hover:to-teal-700 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            创建题目
           </button>
         </div>
 
@@ -173,12 +251,139 @@ export default function Questions() {
                     const a = answerMap.get(question.id);
                     if (a) toggleFavorite(a.id);
                   }}
+                  onEdit={question.isCustom ? () => openEditModal(question.id) : undefined}
+                  onDelete={question.isCustom ? () => setDeleteConfirmId(question.id) : undefined}
                 />
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 relative">
+            <button
+              onClick={() => {
+                setShowModal(false);
+                setEditingId(null);
+              }}
+              className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-brown-50 text-brown-400 hover:text-brown-600 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h2 className="font-serif text-xl font-bold text-brown-800 mb-6">
+              {editingId ? '编辑自定义题目' : '创建自定义题目'}
+            </h2>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-brown-600 mb-1.5">
+                  分类 <span className="text-rust-500">*</span>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(categoryLabels) as QuestionCategory[]).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, category: cat }))}
+                      className={cn(
+                        'px-3 py-1.5 rounded-full text-xs font-medium transition-all',
+                        form.category === cat
+                          ? categoryColors[cat]
+                          : 'bg-brown-50 text-brown-400 hover:bg-brown-100'
+                      )}
+                    >
+                      {categoryLabels[cat]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-brown-600 mb-1.5">
+                  提问内容 <span className="text-rust-500">*</span>
+                </label>
+                <textarea
+                  value={form.content}
+                  onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
+                  placeholder="写下你想问的问题..."
+                  rows={3}
+                  className="w-full px-4 py-3 rounded-xl border border-brown-200 text-brown-700 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-brown-300 focus:border-transparent leading-relaxed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-brown-600 mb-1.5">
+                  引导提示 <span className="text-brown-300 text-xs">（可选）</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.hint}
+                  onChange={(e) => setForm((f) => ({ ...f, hint: e.target.value }))}
+                  placeholder="给回答者一些提示或引导..."
+                  className="w-full px-4 py-2.5 rounded-xl border border-brown-200 text-brown-700 bg-white focus:outline-none focus:ring-2 focus:ring-brown-300 focus:border-transparent"
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => {
+                  setShowModal(false);
+                  setEditingId(null);
+                }}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-brown-200 text-brown-600 font-medium hover:bg-brown-50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={!form.content.trim()}
+                className={cn(
+                  'flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors',
+                  form.content.trim()
+                    ? 'bg-teal-500 text-white hover:bg-teal-600'
+                    : 'bg-brown-200 text-brown-400 cursor-not-allowed'
+                )}
+              >
+                {editingId ? '保存修改' : '创建题目'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteConfirmId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+              <X className="w-6 h-6 text-red-500" />
+            </div>
+            <h3 className="font-serif text-lg font-bold text-brown-800 mb-2">
+              确认删除
+            </h3>
+            <p className="text-brown-500 text-sm mb-6">
+              删除后该自定义题目将无法恢复，已记录的回答仍会保留。确定要删除吗？
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setDeleteConfirmId(null)}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-brown-200 text-brown-600 font-medium hover:bg-brown-50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={() => handleDelete(deleteConfirmId)}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600 transition-colors"
+              >
+                确认删除
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
