@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Shuffle, Filter, Heart, BookOpen, Plus, X } from 'lucide-react';
 import Layout from '@/components/Layout';
 import QuestionCard from '@/components/QuestionCard';
@@ -57,6 +57,18 @@ export default function Questions() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<CustomQuestionForm>(emptyForm);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const original = document.body.style.overflow;
+    if (showModal || deleteConfirmId) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = original || '';
+    }
+    return () => {
+      document.body.style.overflow = original || '';
+    };
+  }, [showModal, deleteConfirmId]);
 
   const questions = useMemo(() => {
     return getQuestionsByCategory(currentCategory as QuestionCategory | 'all');
@@ -200,20 +212,24 @@ export default function Questions() {
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-amber-400 text-white text-xs font-medium rounded-full z-10">
                 ✨ 今日推荐
               </div>
-              <QuestionCard
-                question={
-                  questions.find((q) => q.id === randomQuestion.id) || questions[0]
-                }
-                existingAnswer={answerMap.get(randomQuestion.id)}
-                onSaveAnswer={(content, favorite, year) => {
-                  const q = questions.find((q) => q.id === randomQuestion.id) || questions[0];
-                  handleSaveAnswer(q.id, q.content, content, favorite, year);
-                }}
-                onToggleFavorite={() => {
-                  const a = answerMap.get(randomQuestion.id);
-                  if (a) toggleFavorite(a.id);
-                }}
-              />
+              {(() => {
+                const q = questions.find((q) => q.id === randomQuestion.id) || questions[0];
+                return (
+                  <QuestionCard
+                    question={q}
+                    existingAnswer={answerMap.get(randomQuestion.id)}
+                    onSaveAnswer={(content, favorite, year) => {
+                      handleSaveAnswer(q.id, q.content, content, favorite, year);
+                    }}
+                    onToggleFavorite={() => {
+                      const a = answerMap.get(randomQuestion.id);
+                      if (a) toggleFavorite(a.id);
+                    }}
+                    onEdit={q.isCustom ? () => openEditModal(q.id) : undefined}
+                    onDelete={q.isCustom ? () => setDeleteConfirmId(q.id) : undefined}
+                  />
+                );
+              })()}
             </div>
           </div>
         )}
